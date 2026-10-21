@@ -69,7 +69,8 @@ jobs:
         uses: actions/cache@v5
         with:
           path: digest-${{ matrix.version }}
-          key: digest-${{ matrix.version }}-${{ steps.digest.outputs.digest }}
+          # Rebuild if either upstream PHP or our Dockerfile changes.
+          key: digest-${{ matrix.version }}-${{ steps.digest.outputs.digest }}-${{ hashFiles(format('{0}/Dockerfile', matrix.path)) }}
 
       - name: Should build?
         id: changed
@@ -102,6 +103,13 @@ jobs:
             ghcr.io/${{ steps.repo.outputs.owner }}/${{ steps.repo.outputs.image }}:${{ steps.php.outputs.major }}-${{ github.sha }}
             ghcr.io/${{ steps.repo.outputs.owner }}/${{ steps.repo.outputs.image }}:${{ github.sha }}
             ${{ matrix.latest && format('ghcr.io/{0}/{1}:latest', steps.repo.outputs.owner, steps.repo.outputs.image) || '' }}
+
+      - name: Smoke test published PHP extensions
+        if: steps.changed.outputs.build == 'true'
+        run: |
+          sh tests/smoke-image.sh \
+            ghcr.io/${{ steps.repo.outputs.owner }}/${{ steps.repo.outputs.image }}:${{ steps.php.outputs.php_version }} \
+            '${{ steps.php.outputs.php_version }}'
 
       - name: Scan Image
         if: steps.changed.outputs.build == 'true'

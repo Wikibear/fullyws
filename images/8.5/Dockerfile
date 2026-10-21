@@ -15,6 +15,7 @@ RUN apt-get update && apt-get install -y \
     libmagickwand-dev \
     libcurl4-openssl-dev \
     pkg-config \
+    $PHPIZE_DEPS \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
@@ -35,10 +36,12 @@ RUN docker-php-ext-configure gd \
     mbstring \
     exif
 
-# PECL Extensions
-RUN pecl install redis imagick \
-    && docker-php-ext-enable redis imagick \
-    && rm -rf /tmp/pear
+# PIE installs pinned extension releases from Packagist/GitHub, not PECL.
+# Keep PIE build-only; enable each extension once with the official PHP helper.
+RUN --mount=type=bind,from=ghcr.io/php/pie:1.5.2-bin,source=/pie,target=/usr/local/bin/pie \
+    pie install --no-cache --skip-enable-extension 'phpredis/phpredis:6.3.0' \
+    && pie install --no-cache --skip-enable-extension 'imagick/imagick:3.8.1' \
+    && docker-php-ext-enable redis imagick
 
 # OPcache Konfiguration optimieren
 RUN { \
