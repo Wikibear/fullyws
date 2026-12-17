@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: "docker"
-    directory: "/images/8.1"
+    directory: "/images/8.3"
     schedule:
       interval: "daily"
     open-pull-requests-limit: 5
@@ -13,7 +13,7 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: "docker"
-    directory: "/images/8.2"
+    directory: "/images/8.4"
     schedule:
       interval: "daily"
     open-pull-requests-limit: 5
@@ -22,19 +22,7 @@ updates:
       - "docker"
     ignore:
       - dependency-name: "php"
-        update-types: ["version-update:semver-major"]
-
-  - package-ecosystem: "docker"
-    directory: "/images/8.3"
-    schedule:
-      interval: "daily"
-    open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
-      - "docker"
-    ignore:
-      - dependency-name: "php"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: "docker"
     directory: "/images/8.5"
@@ -46,4 +34,4 @@ updates:
       - "docker"
     ignore:
       - dependency-name: "php"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

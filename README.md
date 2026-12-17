@@ -1,14 +1,14 @@
 # FullyWS - Full Webserver
 
-FullyWS packages PHP 8.2 / 8.3 / 8.5 Apache images that are beefed up for larger web-hosting projects: GD, Redis, Imagick, OPcache, extra extensions, tuned defaults, and the system tooling needed to compile them. Each version lives under `images/<version>/Dockerfile` so GHCR tags can be rebuilt independently.
+FullyWS packages PHP 8.3 / 8.4 / 8.5 Apache images that are beefed up for larger web-hosting projects: GD, Redis, Imagick, OPcache, extra extensions, tuned defaults, and the system tooling needed to compile them. Each version lives under `images/<version>/Dockerfile` so GHCR tags can be rebuilt independently.
 
 ## Image contents by version
 
 | Version | Base image | Custom builds & PIE modules | Notes |
 | --- | --- | --- | --- |
-| 8.2 | `php:8.2-apache` | GD (+JPEG/Freetype), mysqli, PDO, `pdo_mysql`, intl, zip, bcmath, soap, xml, mbstring, exif, **opcache**; PIE `redis` + `imagick`; OPcache tuning + PHP defaults; Apache modules (rewrite, headers, expires, deflate, actions). | OPcache is compiled from source so the tuning parameters take effect on both CLI + Apache builds. |
-| 8.3 | `php:8.3-apache` | Same as 8.2 (custom compile list + PIE modules). | Mirrors 8.2 for compatibility and security updates; rebuilds the same tuned defaults. |
-| 8.5 | `php:8.5-apache` | GD (+JPEG/Freetype), mysqli, PDO, `pdo_mysql`, intl, zip, bcmath, soap, xml, mbstring, exif; PIE `redis` + `imagick`; OPcache tuning + PHP defaults; Apache modules (rewrite, headers, expires, deflate, actions). | Uses the upstream OPcache build while continuing to apply our tuning overrides and PHP defaults. |
+| 8.3 | `php:8.3-apache` | Common extras listed below. | Compiles OPcache in the FullyWS image. |
+| 8.4 | `php:8.4-apache` | Common extras listed below. | Uses the upstream OPcache build. |
+| 8.5 | `php:8.5-apache` | Common extras listed below. | Uses the upstream OPcache build. |
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ FullyWS packages PHP 8.2 / 8.3 / 8.5 Apache images that are beefed up for larger
 ## Extras included in every build
 
 - Debian tooling for building PHP extensions (`git`, `unzip`, `libzip`, `libjpeg62-turbo`, `libpng`, `libfreetype6`, `libonig`, `libxml2`, `libssl`, `libicu`, `libmagickwand`, `libcurl4-openssl`, `pkg-config`).
-- Compiled-in PHP extensions: `gd` (with JPEG + Freetype), `mysqli`, `pdo`, `pdo_mysql`, `intl`, `zip`, `bcmath`, `soap`, `xml`, `mbstring`, `exif`, plus `opcache` (built manually in `8.2`/`8.3` while inherited from the upstream `php:8.5-apache` image for `8.5`).
+- PHP extensions: `gd` (with JPEG + Freetype), `mysqli`, `pdo`, `pdo_mysql`, `intl`, `zip`, `bcmath`, `soap`, `xml`, `mbstring`, `exif`, and `opcache`.
 - PIE modules: `phpredis/phpredis:6.3.0` and `imagick/imagick:3.8.1` from Packagist/GitHub, using the official `ghcr.io/php/pie:1.5.2-bin` build-only mount. Each is enabled once with `docker-php-ext-enable`. See the [PIE Docker instructions](https://github.com/php/pie/blob/1.6.x/docs/usage.md#example-of-pie-working-in-a-dockerfile).
 - OPcache tuning (`memory_consumption`, `interned_strings_buffer`, `max_accelerated_files`, `revalidate_freq`, `fast_shutdown`, `enable_cli`).
 - Custom PHP defaults (`memory_limit=256M`, `upload_max_filesize=64M`, `post_max_size=64M`, `max_execution_time=300`).
@@ -37,8 +37,8 @@ These builds follow the Debian-based `php:<version>-apache` variants maintained 
 
 ## Tags pushed to GHCR
 
-- `ghcr.io/wikibear/fullyws:8.2.<patch>` (also `:8.2` for the latest 8.2 build)
 - `ghcr.io/wikibear/fullyws:8.3.<patch>` (also `:8.3` for the latest 8.3 build)
+- `ghcr.io/wikibear/fullyws:8.4.<patch>` (also `:8.4` for the latest 8.4 build)
 - `ghcr.io/wikibear/fullyws:8.5.<patch>` (also `:8.5` and `:latest`)
 - `ghcr.io/wikibear/fullyws:<sha>` per build for traceability
 
@@ -50,7 +50,7 @@ docker build -f images/8.5/Dockerfile -t ghcr.io/wikibear/fullyws:8.5 images/8.5
 
 ## GitHub Actions
 
-The `docker-build.yml` workflow in `.github/workflows` runs on pushes to `main`, a daily schedule, or manual dispatch, then logs into GHCR and builds the matrix for `8.2`, `8.3`, and `8.5` (each version pushes both the semver tag and the `${version}-${sha}` variant, while `8.5` also seeds the `:latest` tag). The upstream-image digest and Dockerfile hash both determine whether a build is needed. After publishing, a smoke test checks the PHP and extension versions and uses `php --ri` for both modules. Inspect the Actions tab for results; `gh workflow run docker-build.yml --ref main` starts a new matrix run outside of a push.
+The `docker-build.yml` workflow in `.github/workflows` runs on pushes to `main`, a daily schedule, or manual dispatch, then logs into GHCR and builds the matrix for `8.3`, `8.4`, and `8.5` (each version pushes both the semver tag and the `${version}-${sha}` variant, while `8.5` also seeds the `:latest` tag). The upstream-image digest and Dockerfile hash both determine whether a build is needed. After publishing, a smoke test checks the PHP and extension versions and uses `php --ri` for both modules. Inspect the Actions tab for results; `gh workflow run docker-build.yml --ref main` starts a new matrix run outside of a push.
 
 ## Development & publishing
 
@@ -101,7 +101,7 @@ If you manage services with Dockhand, here is an `stack.yml` snippet that mirror
 services:
   web:
     container_name: webserver
-    image: ghcr.io/wikibear/fullyws:8.2
+    image: ghcr.io/wikibear/fullyws:8.4
     hostname: webserver
     restart: unless-stopped
     ports:

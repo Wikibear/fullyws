@@ -1,4 +1,4 @@
-FROM php:8.2-apache
+FROM php:8.4-apache
 
 # System-Pakete für PHP-Extensions
 RUN apt-get update && apt-get install -y \
@@ -34,8 +34,7 @@ RUN docker-php-ext-configure gd \
     soap \
     xml \
     mbstring \
-    exif \
-    opcache
+    exif
 
 # PIE installs pinned extension releases from Packagist/GitHub, not PECL.
 # Keep PIE build-only; enable each extension once with the official PHP helper.
