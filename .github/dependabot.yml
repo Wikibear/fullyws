@@ -9,8 +9,8 @@ updates:
       - "dependencies"
       - "docker"
     ignore:
+      # The daily Docker build tracks the floating PHP tags.
       - dependency-name: "php"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: "docker"
     directory: "/images/8.4"
@@ -22,7 +22,6 @@ updates:
       - "docker"
     ignore:
       - dependency-name: "php"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: "docker"
     directory: "/images/8.5"
@@ -34,4 +33,3 @@ updates:
       - "docker"
     ignore:
       - dependency-name: "php"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]

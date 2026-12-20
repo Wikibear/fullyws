@@ -29,6 +29,10 @@ jobs:
           context="images/$PHP_SERIES"
           image="fullyws-pr:$PHP_SERIES"
           base=$(awk '$1 == "FROM" { print $2; exit }' "$context/Dockerfile")
+          if [ "$base" != "php:$PHP_SERIES-apache" ]; then
+            echo "Expected the floating base tag php:$PHP_SERIES-apache, found: $base" >&2
+            exit 1
+          fi
           expected_php=$(docker run --rm "$base" php -r 'echo PHP_VERSION;')
           case "$expected_php" in
             "$PHP_SERIES".*) ;;
