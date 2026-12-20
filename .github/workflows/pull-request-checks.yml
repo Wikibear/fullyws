@@ -1,0 +1,49 @@
+name: Pull Request Checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    name: PHP ${{ matrix.version }} smoke test
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['8.3', '8.4', '8.5']
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Build and test image
+        env:
+          PHP_SERIES: ${{ matrix.version }}
+        run: |
+          context="images/$PHP_SERIES"
+          image="fullyws-pr:$PHP_SERIES"
+          base=$(awk '$1 == "FROM" { print $2; exit }' "$context/Dockerfile")
+          expected_php=$(docker run --rm "$base" php -r 'echo PHP_VERSION;')
+          case "$expected_php" in
+            "$PHP_SERIES".*) ;;
+            *) echo "Unexpected PHP version: $expected_php (expected $PHP_SERIES.x)" >&2; exit 1 ;;
+          esac
+          docker build --tag "$image" "$context"
+          sh tests/smoke-image.sh "$image" "$expected_php"
+
+  required-check:
+    name: FullyWS PR check
+    runs-on: ubuntu-26.04
+    needs: smoke-test
+    if: ${{ always() }}
+    steps:
+      - name: Require all PHP smoke tests to pass
+        env:
+          RESULT: ${{ needs.smoke-test.result }}
+        run: test "$RESULT" = success
