@@ -1,30 +1,72 @@
 name: Dependabot Auto-Merge
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-
-permissions:
-  contents: write
-  pull-requests: write
+  workflow_run:
+    workflows: [Pull Request Checks]
+    types: [completed]
 
 jobs:
   auto-merge:
-    # Keep manual review until a required pull-request check is in place.
-    if: ${{ false }}
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: read
 
     steps:
-      - name: Wait for checks
-        uses: lewagon/wait-on-check-action@v1.3.4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          check-name: "trivy"
-          running-workflow-name: "Dependabot Auto-Merge"
-
-      - name: Enable auto-merge
-        run: gh pr merge --auto --squash "$PR_URL"
+      - name: Merge a checked Dependabot PHP patch update
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq '.allow_auto_merge')" != true ]; then
+            echo "Auto-merge is disabled in the repository settings."
+            exit 0
+          fi
+
+          prs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=open -f base=main -f "head=${GITHUB_REPOSITORY_OWNER}:$HEAD_BRANCH")
+          pr=$(jq -r --arg sha "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .[] | select(.head.sha == $sha and .head.repo.full_name == $repo
+                          and .user.login == "dependabot[bot]" and .draft == false) | .number
+          ' <<< "$prs")
+          if [ -z "$pr" ]; then
+            echo "No open Dependabot pull request matches the checked commit."
+            exit 0
+          fi
+
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr/files")
+          if ! jq -e '
+            length == 1 and (.[0] |
+              (.filename | split("/")[1] | split(".") | join("\\.")) as $series |
+              (.patch | split("\n") | map(select(startswith("+") or startswith("-")))) as $changes |
+              .status == "modified" and .additions == 1 and .deletions == 1 and
+              (.filename | test("^images/8\\.[345]/Dockerfile$")) and
+              ($changes[0] | test("^-FROM php:" + $series + "(\\.[0-9]+)?-apache$")) and
+              ($changes[1] | test("^\\+FROM php:" + $series + "\\.[0-9]+-apache$"))
+            )
+          ' <<< "$files" > /dev/null; then
+            echo "PR #$pr is outside the PHP patch-update policy."
+            exit 0
+          fi
+
+          series=$(jq -r '.[0].filename | split("/")[1]' <<< "$files")
+          candidate=$(jq -r '.[0].patch | split("\n")[] | select(startswith("+FROM ")) | ltrimstr("+FROM ")' <<< "$files")
+          latest_digest=$(docker buildx imagetools inspect "php:$series-apache" --format '{{json .Manifest.Digest}}')
+          candidate_digest=$(docker buildx imagetools inspect "$candidate" --format '{{json .Manifest.Digest}}')
+          if [ -z "$latest_digest" ] || [ "$latest_digest" = null ] || [ "$candidate_digest" != "$latest_digest" ]; then
+            echo "PR #$pr does not point to the current upstream PHP $series image."
+            exit 0
+          fi
+
+          # GitHub enforces the required check; the SHA ties the merge to the tested revision.
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" \
+            -f "sha=$HEAD_SHA" -f merge_method=squash --jq '.message'
+
+          # A merge by GITHUB_TOKEN does not trigger the usual push workflow.
+          gh workflow run docker-build.yml --repo "$GITHUB_REPOSITORY" --ref main
